@@ -1,0 +1,1 @@
+Pyinstaller -F -w --noconsole --icon=YouCa.ico --add-binary="C:/Users/arthurmarinho/Documents/Youtube Download/YT download/yt.png;assets"  YoutubeDownload.py
