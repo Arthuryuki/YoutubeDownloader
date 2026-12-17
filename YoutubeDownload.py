@@ -163,7 +163,10 @@ class App:
         corpo.pack()
 
         self.logo = PhotoImage(file=caminho_recurso(os.path.join("assets", "yt.png"))).subsample(5, 5)
-        Label(corpo, image=self.logo).pack(pady=(0, 10))
+        Label(corpo, image=self.logo).pack(pady=(0, 5))
+        Label(corpo, font="Verdana 9", fg="gray30", justify="center", wraplength=430,
+              text="Baixe vídeos do YouTube em MP4, de 480p até 4K.\n"
+                   "Escolha a pasta e a resolução, cole o link e clique em Download.").pack(pady=(0, 12))
 
         # Pasta de destino
         Label(corpo, text="Pasta de Destino:", font="Verdana 15").pack()
@@ -200,8 +203,6 @@ class App:
         self.status = StringVar(value="")
         Label(corpo, textvariable=self.status, font="Verdana 9").pack()
 
-        Label(janela, text="Criado por Arthur Marinho para GNC", font="Verdana 8").pack(
-            anchor="w", padx=8, pady=(0, 5))
 
         self.link.focus_set()
 
