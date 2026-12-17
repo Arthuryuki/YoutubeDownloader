@@ -1,1 +1,13 @@
-Pyinstaller -F -w --noconsole --icon=YouCa.ico --add-binary="C:/Users/arthurmarinho/Documents/Youtube Download/YT download/yt.png;assets"  YoutubeDownload.py
+1) Criar o ambiente e instalar as dependências (só na primeira vez):
+   python -m venv .venv
+   .venv\Scripts\pip install -r requirements.txt
+
+2) Gerar o executável:
+   .venv\Scripts\pyinstaller --noconfirm YoutubeDownload.spec
+
+O arquivo fica em dist\YoutubeDownload.exe (ffmpeg e deno já vão embutidos).
+
+Se der erro "Can't find a usable init.tcl" (bug do Python 3.13.0 em venv),
+atualize o Python ou rode antes no PowerShell:
+   $env:TCL_LIBRARY="$env:LOCALAPPDATA\Programs\Python\Python313\tcl\tcl8.6"
+   $env:TK_LIBRARY="$env:LOCALAPPDATA\Programs\Python\Python313\tcl\tk8.6"
