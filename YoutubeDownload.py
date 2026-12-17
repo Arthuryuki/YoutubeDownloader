@@ -2,8 +2,12 @@
 
 import os
 import queue
+import shutil
 import sys
+import tempfile
 import threading
+import time
+import types
 from pathlib import Path
 
 
@@ -26,7 +30,35 @@ from tkinter import (  # noqa: E402  (precisa vir depois da correção acima)
 )
 
 import yt_dlp
+import yt_dlp.postprocessor.ffmpeg
 from yt_dlp.utils import DownloadError
+
+
+def _com_retentativas(funcao):
+    """No Windows, logo após o ffmpeg gerar o vídeo, o Explorer (miniatura) ou o
+    antivírus podem bloquear o arquivo por alguns segundos. Tenta de novo em vez de
+    falhar e deixar os arquivos .temp/.f###. para trás."""
+    def tentar(origem, destino):
+        for tentativa in range(30):
+            try:
+                return funcao(origem, destino)
+            except PermissionError:
+                if tentativa == 29:
+                    raise
+                time.sleep(0.5)
+    return tentar
+
+
+class _OsComRetentativas(types.ModuleType):
+    rename = staticmethod(_com_retentativas(os.rename))
+    replace = staticmethod(_com_retentativas(os.replace))
+
+    def __getattr__(self, nome):
+        return getattr(os, nome)
+
+
+# O yt-dlp renomeia o resultado da junção com um único os.rename, sem retentativas.
+yt_dlp.postprocessor.ffmpeg.os = _OsComRetentativas("os")
 
 # Resolução escolhida -> altura máxima do vídeo (None = melhor disponível)
 RESOLUCOES = {
@@ -78,14 +110,16 @@ class LoggerSilencioso:
     info = warning = error = debug
 
 
-def opcoes_ytdlp(pasta, altura, ao_progredir, ao_processar):
+def opcoes_ytdlp(pasta, pasta_trabalho, altura, ao_progredir, ao_processar):
     # Prioriza a resolução pedida e depois H.264/M4A, que tocam em qualquer player.
     resolucao = f"res:{altura}" if altura else "res"
     opcoes = {
         "format": "bv*+ba/b",
         "format_sort": [resolucao, "vcodec:h264", "ext:mp4:m4a"],
         "merge_output_format": "mp4",
-        "outtmpl": os.path.join(pasta, "%(title)s.%(ext)s"),
+        # Partes (.f###, .temp) ficam na pasta de trabalho; só o .mp4 final vai para a pasta escolhida.
+        "paths": {"home": pasta, "temp": pasta_trabalho},
+        "outtmpl": "%(title)s.%(ext)s",
         "windowsfilenames": True,
         "noplaylist": True,
         "ffmpeg_location": localizar_ffmpeg(),
@@ -227,8 +261,9 @@ class App:
             if d["status"] == "started" and d.get("postprocessor") == "Merger":
                 self.eventos.put(("status", "Juntando vídeo e áudio..."))
 
+        pasta_trabalho = tempfile.mkdtemp(prefix="YoutubeDownload_")
         try:
-            opcoes = opcoes_ytdlp(pasta, altura, ao_progredir, ao_processar)
+            opcoes = opcoes_ytdlp(pasta, pasta_trabalho, altura, ao_progredir, ao_processar)
             with yt_dlp.YoutubeDL(opcoes) as ydl:
                 info = ydl.extract_info(url, download=True)
             self.eventos.put(("fim", info.get("title", "vídeo")))
@@ -236,6 +271,9 @@ class App:
             self.eventos.put(("erro", mensagem_de_erro(erro)))
         except Exception as erro:  # erro inesperado: mostra em vez de travar a janela
             self.eventos.put(("erro", mensagem_de_erro(erro)))
+        finally:
+            # Apaga partes que sobraram (download cancelado, erro, etc.)
+            shutil.rmtree(pasta_trabalho, ignore_errors=True)
 
     # ---------- comunicação thread -> interface ----------
 
